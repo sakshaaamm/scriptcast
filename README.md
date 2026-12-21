@@ -126,38 +126,53 @@ Four services work together. You'll create a free account for the last three dur
 | **OpenRouter** | Provides the AI models: chat models write the scripts, Fish Audio models speak them |
 
 ```mermaid
-flowchart LR
-    app["ScriptCast app<br/>web, Android, iPhone"]
+---
+config:
+  flowchart:
+    wrappingWidth: 260
+---
+flowchart TB
+    app["ScriptCast app<br/>web, Android, iOS"]
     clerk["Clerk<br/>sign-in"]
+    fn["Edge Functions<br/>hold the AI key"]
     db[("Supabase<br/>Postgres + Storage")]
-    fn["Supabase Edge Functions<br/>hold the AI key"]
-    ai["OpenRouter<br/>chat and voice models"]
+    ai["OpenRouter<br/>AI models"]
 
     app -- "1. sign in" --> clerk
-    app -- "2. read and save your data<br/>(with the session token)" --> db
-    app -- "3. write or record<br/>(with the session token)" --> fn
-    fn -- "4. checks the token,<br/>then calls the AI" --> ai
-    fn -- "5. saves the result" --> db
+    app -- "2. read and<br/>save data" --> db
+    app -- "3. write or record" --> fn
+    fn -- "4. check the token,<br/>call the AI" --> ai
+    fn -- "5. save the<br/>result" --> db
 ```
 
-The app reads and saves your projects directly in the database, and the database only returns rows that belong to you. Anything that needs the AI goes through an Edge Function, the only place that holds the OpenRouter key.
+After you sign in, every request carries your Clerk session token. The app reads and saves your projects directly in the database, which only returns rows that belong to you. Anything that needs the AI goes through an Edge Function, the only place that holds the OpenRouter key.
 
 **What happens when you press Record:**
 
 ```mermaid
+---
+config:
+  sequence:
+    mirrorActors: false
+    width: 100
+    actorMargin: 30
+---
 sequenceDiagram
+    autonumber
     participant A as App
-    participant F as generate-voiceover function
-    participant D as Postgres and Storage
-    participant O as OpenRouter (Fish Audio)
-    A->>F: projectId, voice, speed + Clerk session token
-    F->>F: Verify the token against Clerk's public keys
-    F->>D: Load the script and voice. Reserve today's requests
-    F->>O: Text to speech (one request, or one per line for a cloned dialogue)
+    participant F as Edge Function
+    participant O as OpenRouter
+    participant D as Database
+    A->>F: project, voice, speed<br/>+ session token
+    Note over F: Check the Clerk token
+    F->>D: Load the script, reserve quota
+    F->>O: Text to speech
     O-->>F: MP3 audio
-    F->>D: Save the MP3 in your private folder and mark the recording done
+    F->>D: Save the MP3 in your private folder
     F-->>A: The finished recording
 ```
+
+The function here is `generate-voiceover`, and the speech model is Fish Audio. A dialogue with a cloned voice makes one speech request per line.
 
 <details>
 <summary><b>The agent loop, step by step</b></summary>
@@ -300,11 +315,11 @@ cp supabase/functions/.env.example supabase/functions/.env
 ### 5. Create the database and deploy the server
 
 ```bash
-npx supabase login                                  # opens a browser to sign in
+npx supabase login              # opens a browser to sign in
 npx supabase link --project-ref <your-project-ref>
-npx supabase db push --remote                       # creates the tables, security rules and buckets
+npx supabase db push --remote   # creates the tables, security rules and buckets
 npx supabase secrets set --env-file supabase/functions/.env --remote
-npm run deploy:functions                            # uploads the three Edge Functions
+npm run deploy:functions        # uploads the three Edge Functions
 ```
 
 ✅ In the Supabase dashboard, **Table Editor** lists six tables and **Edge Functions** lists `studio-agent`, `generate-voiceover` and `voice-preview`.
@@ -347,14 +362,12 @@ Expo builds the APK in the cloud, so you don't need Android Studio. You need a f
 
 ```bash
 npx eas-cli@latest login
-npx eas-cli@latest init                   # links the project to your Expo account
-npx eas-cli@latest env:create --name EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY --value <value> --environment preview --visibility plaintext
-npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPABASE_URL --value <value> --environment preview --visibility plaintext
-npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPABASE_KEY --value <value> --environment preview --visibility plaintext
+npx eas-cli@latest init        # links the project to your Expo account
+npx eas-cli@latest env:push --environment preview --path .env
 npm run build:android
 ```
 
-The build takes 10 to 20 minutes and ends with a download link. Open it on an Android phone and allow installs from your browser when asked.
+`env:push` copies the three values from your `.env` to Expo. The cloud build needs them there because git-ignored files like `.env` aren't uploaded. The build takes 10 to 20 minutes and ends with a download link. Open it on an Android phone and allow installs from your browser when asked.
 
 ## Deploy the website
 
@@ -413,12 +426,12 @@ scriptcast/
 │   │   └── sign-in.tsx      Sign in and sign up
 │   ├── components/          UI kit, voice picker, audio player, Studio pieces
 │   ├── hooks/               Data hooks (TanStack Query) and voice previews
-│   └── lib/                 Supabase client, API calls, formats, voices, files (native and web)
+│   └── lib/                 Supabase client, API calls, formats, voices, file helpers
 └── supabase/
     ├── config.jsonc         Supabase CLI settings
     ├── migrations/          Tables, security rules, the quota function and buckets
     └── functions/
-        ├── _shared/         Token checks, OpenRouter client, agent prompt, script rules, limits
+        ├── _shared/         Token checks, OpenRouter client, prompt, script rules, limits
         ├── studio-agent/
         ├── generate-voiceover/
         └── voice-preview/
