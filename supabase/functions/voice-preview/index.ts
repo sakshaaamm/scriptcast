@@ -1,58 +1,76 @@
-// A fixed sample line in a library voice, or in the user's cloned voice.
-// Clone previews are stored next to the sample so the Voices screen can replay them.
+// A short sample of a voice. Library voices sound the same for everyone, so each one is
+// generated once and cached in the public "previews" bucket. A clone's preview is generated
+// when it's created and stored next to its sample.
 import { Buffer } from "node:buffer";
-import { handleCors, HttpError, audio, json, messageFor, statusFor } from "../_shared/http.ts";
-import { requireUser } from "../_shared/auth.ts";
+import { adminDb, assertOwnPath, requireUser } from "../_shared/auth.ts";
+import { HttpError, json, readJson, serve } from "../_shared/http.ts";
 import { createSpeech } from "../_shared/openrouter.ts";
-import { LIBRARY_VOICE_IDS, PREVIEW_LINE } from "../_shared/voices.ts";
-import { consumeUsage, updateUsage } from "../_shared/usage.ts";
+import { reserveRequests } from "../_shared/usage.ts";
+import { CLONE_PREVIEW_LINE, LIBRARY_PREVIEW_LINE, LIBRARY_VOICE_IDS } from "../_shared/voices.ts";
 
-Deno.serve(async (request) => {
-  const cors = handleCors(request);
-  if (cors) return cors;
+async function libraryPreview(userId: string, voiceId: string) {
+  if (!LIBRARY_VOICE_IDS.has(voiceId)) throw new HttpError(400, "Pick a voice from the library.");
+  const bucket = adminDb().storage.from("previews");
+  const path = `library/${voiceId}.mp3`;
+  const url = bucket.getPublicUrl(path).data.publicUrl;
 
-  try {
-    if (request.method !== "POST") throw new HttpError(405, "Use POST.");
-    const { userId, db } = await requireUser(request);
-    const body = await request.json().catch(() => null);
-    const libraryVoice = String(body?.voice ?? "");
-    const cloneId = String(body?.cloneId ?? "");
+  const { data: cached } = await bucket.list("library", { search: `${voiceId}.mp3`, limit: 1 });
+  if (cached?.some((file) => file.name === `${voiceId}.mp3`)) return url;
 
-    let input: Parameters<typeof createSpeech>[0];
+  await reserveRequests(userId, "SPEECH");
+  const { audio } = await createSpeech({ input: LIBRARY_PREVIEW_LINE, voice: voiceId });
+  const { error } = await bucket.upload(path, audio, { contentType: "audio/mpeg", upsert: true });
+  if (error) throw new Error(`Couldn't cache the preview: ${error.message}`);
+  return url;
+}
 
-    if (cloneId) {
-      const { data: clone, error } = await db.from("voices").select("*").eq("id", cloneId).single();
-      if (error || !clone) throw new HttpError(404, "That cloned voice doesn't exist.");
-      if (!clone.sample_path) throw new HttpError(400, "Record a voice sample first.");
+async function clonePreview(userId: string, cloneId: string) {
+  const db = adminDb();
+  const { data: clone } = await db
+    .from("voices")
+    .select("id, sample_path, preview_path")
+    .eq("id", cloneId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (!clone) throw new HttpError(404, "That voice doesn't exist.");
 
-      const { data: file, error: downloadError } = await db.storage.from("audio").download(clone.sample_path);
-      if (downloadError || !file) throw new Error("Couldn't load the voice sample.");
-      const format = clone.sample_path.split(".").pop()?.toLowerCase() ?? "m4a";
+  const audioBucket = db.storage.from("audio");
+  let previewPath = clone.preview_path as string | null;
 
-      input = {
-        input: PREVIEW_LINE,
-        reference: { data: Buffer.from(await file.arrayBuffer()).toString("base64"), format },
-      };
-    } else {
-      if (!LIBRARY_VOICE_IDS.has(libraryVoice)) throw new HttpError(400, "Pick a voice from the library.");
-      input = { input: PREVIEW_LINE, voice: libraryVoice };
-    }
+  if (!previewPath) {
+    const samplePath = assertOwnPath(userId, clone.sample_path as string | null);
+    const { data: sample, error: downloadError } = await audioBucket.download(samplePath);
+    if (downloadError || !sample) throw new HttpError(500, "Couldn't load your voice sample.");
 
-    const usageId = await consumeUsage(userId, "SPEECH");
-    const result = await createSpeech(input);
-    await updateUsage(usageId, result.model, 0);
+    await reserveRequests(userId, "SPEECH");
+    const { audio } = await createSpeech({
+      input: CLONE_PREVIEW_LINE,
+      reference: {
+        data: Buffer.from(await sample.arrayBuffer()).toString("base64"),
+        format: samplePath.split(".").pop()!.toLowerCase(),
+      },
+    });
 
-    if (cloneId) {
-      const path = `${userId}/voices/${cloneId}/preview.mp3`;
-      const { error: uploadError } = await db.storage.from("audio").upload(path, result.audio, {
-        contentType: "audio/mpeg",
-        upsert: true,
-      });
-      if (!uploadError) await db.from("voices").update({ preview_path: path }).eq("id", cloneId);
-    }
-
-    return audio(result.audio, result.model);
-  } catch (error) {
-    return json({ error: messageFor(error) }, statusFor(error));
+    previewPath = `${userId}/voices/${cloneId}/preview.mp3`;
+    const { error: uploadError } = await audioBucket.upload(previewPath, audio, {
+      contentType: "audio/mpeg",
+      upsert: true,
+    });
+    if (uploadError) throw new Error(`Couldn't store the preview: ${uploadError.message}`);
+    await db.from("voices").update({ preview_path: previewPath }).eq("id", cloneId).eq("user_id", userId);
   }
+
+  const { data: signed, error } = await audioBucket.createSignedUrl(assertOwnPath(userId, previewPath), 60 * 60);
+  if (error || !signed) throw new Error("Couldn't open the preview.");
+  return signed.signedUrl;
+}
+
+serve(async (request) => {
+  const userId = await requireUser(request);
+  const body = await readJson(request);
+  const cloneId = typeof body.cloneId === "string" ? body.cloneId : "";
+  const voiceId = typeof body.voice === "string" ? body.voice : "";
+
+  const url = cloneId ? await clonePreview(userId, cloneId) : await libraryPreview(userId, voiceId);
+  return json({ url });
 });

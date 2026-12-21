@@ -432,9 +432,9 @@
 
       // Use Clerk as a third-party provider alongside Supabase Auth.
       "clerk": {
-        "enabled": false,
-        // Obtain from https://clerk.com/setup/supabase
-        // "domain": "example.clerk.accounts.dev",
+        // Supabase trusts session tokens from this Clerk instance (https://clerk.com/setup/supabase)
+        "enabled": true,
+        "domain": "skilled-turtle-7976.clerk.accounts.dev",
       }
     },
 

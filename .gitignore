@@ -46,3 +46,6 @@ example
 .env
 supabase/.env
 supabase/functions/.env
+
+# local browser test artifacts
+.playwright-cli/

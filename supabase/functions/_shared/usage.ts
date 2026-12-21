@@ -1,54 +1,37 @@
-// OpenRouter's free tier is shared by everyone using the demo. Count each request
-// before it is sent, and stop when the daily budget is spent.
+// OpenRouter's free tier allows 50 requests a day for the whole OpenRouter account, shared by
+// everyone using the demo. Requests are reserved before they're sent, in one atomic database
+// call, so the demo stops cleanly instead of failing halfway through a recording.
+import { adminDb } from "./auth.ts";
 import { HttpError } from "./http.ts";
-import { serviceDb } from "./auth.ts";
 
-const GLOBAL_DAILY_LIMIT = Number(Deno.env.get("DAILY_GLOBAL_REQUEST_LIMIT") ?? 45);
-const USER_DAILY_LIMITS = {
+const limits = {
+  global: Number(Deno.env.get("DAILY_GLOBAL_REQUEST_LIMIT") ?? 45),
   CHAT: Number(Deno.env.get("DAILY_USER_CHAT_LIMIT") ?? 30),
   SPEECH: Number(Deno.env.get("DAILY_USER_SPEECH_LIMIT") ?? 15),
-} as const;
+};
 
-export type UsageKind = keyof typeof USER_DAILY_LIMITS;
+export type UsageKind = "CHAT" | "SPEECH";
 
-function startOfUtcDay() {
-  const now = new Date();
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).toISOString();
-}
+export async function reserveRequests(userId: string, kind: UsageKind, amount = 1) {
+  const { data, error } = await adminDb().rpc("consume_usage", {
+    p_user_id: userId,
+    p_kind: kind,
+    p_amount: amount,
+    p_user_limit: limits[kind],
+    p_global_limit: limits.global,
+  });
+  if (error) throw new Error(`Couldn't check today's usage: ${error.message}`);
 
-export async function consumeUsage(userId: string, kind: UsageKind, model?: string) {
-  const db = serviceDb();
-  const since = startOfUtcDay();
-
-  const [global, personal] = await Promise.all([
-    db.from("usage_events").select("id", { count: "exact", head: true }).gte("created_at", since),
-    db
-      .from("usage_events")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", userId)
-      .eq("kind", kind)
-      .gte("created_at", since),
-  ]);
-
-  if ((global.count ?? 0) >= GLOBAL_DAILY_LIMIT) {
-    throw new HttpError(429, "The demo has used up today's free AI requests. Please try again tomorrow.");
+  if (data === "global_limit") {
+    throw new HttpError(429, "The demo has used today's free AI requests. They reset at midnight UTC.");
   }
-  if ((personal.count ?? 0) >= USER_DAILY_LIMITS[kind]) {
+  if (data === "user_limit") {
     const noun = kind === "CHAT" ? "writing" : "recording";
-    throw new HttpError(429, `You've reached today's free ${noun} limit. Please try again tomorrow.`);
+    throw new HttpError(
+      429,
+      amount > 1
+        ? `This needs ${amount} recording requests, which is more than you have left today. Try a shorter dialogue or library voices.`
+        : `You've reached today's free ${noun} limit. It resets at midnight UTC.`,
+    );
   }
-
-  const { data, error } = await db
-    .from("usage_events")
-    .insert({ user_id: userId, kind, model: model ?? null })
-    .select("id")
-    .single();
-  if (error) throw new Error(`Couldn't record usage: ${error.message}`);
-  return data.id as number;
-}
-
-// Fill in the model and cost once the provider has answered.
-export async function updateUsage(id: number, model: string, costUsd: number) {
-  const { error } = await serviceDb().from("usage_events").update({ model, cost_usd: costUsd }).eq("id", id);
-  if (error) console.error("Couldn't update usage:", error.message);
 }

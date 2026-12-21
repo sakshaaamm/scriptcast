@@ -8,7 +8,9 @@
     "@expo/vector-icons": "^15.0.2",
     "@supabase/supabase-js": "^2.120.1",
     "@tanstack/react-query": "^5.108.9",
+    "eslint-config-expo": "~58.0.4",
     "expo": "~58.1.4",
+    "expo-asset": "~58.0.21",
     "expo-audio": "~58.0.12",
     "expo-constants": "~58.0.16",
     "expo-device": "~58.0.5",
@@ -38,15 +40,19 @@
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
+    "eslint": "^9.39.5",
     "typescript": "~6.0.3"
   },
   "scripts": {
     "start": "expo start",
-    "reset-project": "node ./scripts/reset-project.js",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "typecheck": "tsc --noEmit",
+    "check:functions": "deno check --node-modules-dir=none supabase/functions/*/index.ts",
+    "deploy:functions": "supabase functions deploy --use-api --no-verify-jwt",
+    "deploy:web": "expo export --platform web && eas deploy --prod"
   },
   "private": true
 }

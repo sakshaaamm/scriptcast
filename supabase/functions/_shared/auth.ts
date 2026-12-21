@@ -1,7 +1,7 @@
-// Verify the Clerk session token on every request. The platform's Supabase-only JWT check
-// is disabled for these functions, so this is the only thing standing between the public
-// internet and the OpenRouter key. The signature is checked against Clerk's public JWKS,
-// and the issuer must be this app's Clerk instance.
+// Every function starts here. The platform's Supabase-only JWT check is turned off for these
+// functions, so this check is what keeps the public internet away from the OpenRouter key.
+// The Clerk session token's signature is verified against Clerk's public keys (JWKS), and its
+// issuer must be this app's Clerk instance.
 import { createRemoteJWKSet, jwtVerify } from "npm:jose@6.1.3";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.120.1";
 import { HttpError } from "./http.ts";
@@ -10,15 +10,19 @@ const issuer = Deno.env.get("CLERK_ISSUER");
 if (!issuer) throw new Error("Set CLERK_ISSUER in the Edge Function secrets.");
 const jwks = createRemoteJWKSet(new URL(`${issuer}/.well-known/jwks.json`));
 
-const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+export async function requireUser(request: Request): Promise<string> {
+  const header = request.headers.get("Authorization") ?? "";
+  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+  if (!token) throw new HttpError(401, "Sign in to use ScriptCast.");
 
-// Supabase's legacy anon key is public and works with third-party auth. The newer
-// publishable-key dictionary is used if the legacy keys are ever retired.
-function publicKey() {
-  const legacy = Deno.env.get("SUPABASE_ANON_KEY");
-  if (legacy) return legacy;
-  const keys = JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") ?? "{}");
-  return keys.default as string;
+  try {
+    // Clerk session tokens last 60 seconds and are refreshed by the app before each call.
+    const { payload } = await jwtVerify(token, jwks, { issuer, clockTolerance: 5 });
+    if (!payload.sub) throw new Error("missing sub");
+    return payload.sub;
+  } catch {
+    throw new HttpError(401, "Your session has expired. Sign in again.");
+  }
 }
 
 function serviceKey() {
@@ -28,38 +32,20 @@ function serviceKey() {
   return keys.default as string;
 }
 
-export type Caller = {
-  userId: string;
-  token: string;
-  // Queries made with this client run as the signed-in user, so Postgres RLS applies.
-  db: SupabaseClient;
-};
+let admin: SupabaseClient | null = null;
 
-export async function requireUser(request: Request): Promise<Caller> {
-  const header = request.headers.get("Authorization") ?? "";
-  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
-  if (!token) throw new HttpError(401, "Sign in to use ScriptCast.");
-
-  let userId: string | undefined;
-  try {
-    const { payload } = await jwtVerify(token, jwks, { issuer });
-    userId = payload.sub;
-  } catch {
-    throw new HttpError(401, "Your session has expired. Sign in again.");
-  }
-  if (!userId) throw new HttpError(401, "Your session has no user id. Sign in again.");
-
-  const db = createClient(supabaseUrl, publicKey(), {
-    global: { headers: { Authorization: `Bearer ${token}` } },
+// The service role bypasses row-level security, so every query that uses it must filter by
+// the verified user id, and any storage path it reads must start with that id.
+export function adminDb() {
+  admin ??= createClient(Deno.env.get("SUPABASE_URL")!, serviceKey(), {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-
-  return { userId, token, db };
+  return admin;
 }
 
-// Only used for usage accounting, which users must not be able to write themselves.
-export function serviceDb() {
-  return createClient(supabaseUrl, serviceKey(), {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+export function assertOwnPath(userId: string, path: string | null | undefined) {
+  if (!path || !path.startsWith(`${userId}/`) || path.includes("..")) {
+    throw new HttpError(403, "That file doesn't belong to you.");
+  }
+  return path;
 }

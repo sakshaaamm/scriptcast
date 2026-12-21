@@ -6,13 +6,16 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "scriptcast",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/images/icon.png",
+      "bundleIdentifier": "com.sakshamnarotra.scriptcast",
+      "supportsTablet": false
     },
     "android": {
+      "package": "com.sakshamnarotra.scriptcast",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#5B3DF5",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -20,27 +23,49 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "output": "server",
-      "favicon": "./assets/images/favicon.png"
+      "output": "single",
+      "favicon": "./assets/images/favicon.png",
+      "name": "ScriptCast",
+      "shortName": "ScriptCast",
+      "description": "Describe an idea, let an AI agent write the script, and get it back as a voice-over.",
+      "themeColor": "#5B3DF5",
+      "backgroundColor": "#F6F5FB"
     },
     "plugins": [
       "expo-router",
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
+          "backgroundColor": "#F6F5FB",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 120
         }
       ],
-      "@clerk/expo",
+      [
+        "@clerk/expo",
+        {
+          "appleSignIn": false
+        }
+      ],
       "expo-secure-store",
-      "expo-audio",
-      "expo-sharing"
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "ScriptCast records a short sample of your voice so it can clone it."
+        }
+      ],
+      "expo-sharing",
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "6e76d549-f4f4-4d92-8fba-92b3c80564a1"
+      }
+    },
+    "owner": "sakshamnarotra"
   }
 }
