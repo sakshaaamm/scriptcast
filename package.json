@@ -50,9 +50,10 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "check:functions": "deno check --node-modules-dir=none supabase/functions/*/index.ts",
-    "deploy:functions": "supabase functions deploy --use-api --no-verify-jwt",
-    "deploy:web": "expo export --platform web && eas deploy --prod"
+    "check:functions": "npx --yes deno@2.9.9 check --node-modules-dir=none supabase/functions/*/index.ts",
+    "deploy:functions": "npx --yes supabase functions deploy --use-api --no-verify-jwt --remote",
+    "deploy:web": "expo export --platform web && npx --yes eas-cli@latest deploy --prod",
+    "build:android": "npx --yes eas-cli@latest build --platform android --profile preview"
   },
   "private": true
 }
