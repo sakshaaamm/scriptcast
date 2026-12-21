@@ -48,6 +48,7 @@ export default function NewProjectScreen() {
       <Screen>
         <Field
           label="What's it about?"
+          testID="brief-input"
           value={brief}
           onChangeText={setBrief}
           multiline

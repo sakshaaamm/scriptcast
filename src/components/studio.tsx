@@ -102,6 +102,7 @@ export function Composer({
         multiline
         maxLength={2000}
         style={styles.composerInput}
+        testID="composer-input"
         accessibilityLabel="Message the writing agent"
         onKeyPress={(event) => {
           // On the web, Enter sends and Shift+Enter starts a new line

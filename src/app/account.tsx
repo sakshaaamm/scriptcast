@@ -9,15 +9,14 @@ import { useUsageToday } from '@/hooks/data';
 import { DAILY_LIMITS, GITHUB_URL } from '@/lib/env';
 import { colors } from '@/lib/theme';
 
-function Meter({ label, used, limit }: { label: string; used: number; limit: number }) {
-  const fill = Math.min(1, used / limit);
+function Meter({ label, used, limit }: { label: string; used: number | undefined; limit: number }) {
+  const fill = Math.min(1, (used ?? 0) / limit);
   return (
     <View style={styles.meter}>
       <View style={styles.meterLabels}>
         <AppText variant="strong">{label}</AppText>
-        <AppText variant="caption">
-          {used} of {limit}
-        </AppText>
+        {/* No number until the count has loaded, so it never shows a false 0 */}
+        <AppText variant="caption">{used === undefined ? '…' : `${used} of ${limit}`}</AppText>
       </View>
       <View style={styles.track}>
         <View style={[styles.fill, { width: `${Math.round(fill * 100)}%` }, fill >= 1 && styles.full]} />
@@ -59,8 +58,8 @@ export default function AccountScreen() {
 
       <Card>
         <AppText variant="label">Today’s free AI requests</AppText>
-        <Meter label="Writing" used={usage?.chat ?? 0} limit={DAILY_LIMITS.chat} />
-        <Meter label="Recording and previews" used={usage?.speech ?? 0} limit={DAILY_LIMITS.speech} />
+        <Meter label="Writing" used={usage?.chat} limit={DAILY_LIMITS.chat} />
+        <Meter label="Recording and previews" used={usage?.speech} limit={DAILY_LIMITS.speech} />
         <AppText variant="caption">
           ScriptCast runs on free models, so each account gets a daily allowance. It resets at midnight UTC.
         </AppText>

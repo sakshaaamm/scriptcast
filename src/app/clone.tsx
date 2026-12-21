@@ -137,7 +137,7 @@ export default function CloneScreen() {
 
   return (
     <Screen>
-      <Field label="Voice name" value={name} onChangeText={setName} maxLength={40} />
+      <Field label="Voice name" testID="voice-name-input" value={name} onChangeText={setName} maxLength={40} />
 
       <Segmented
         options={[

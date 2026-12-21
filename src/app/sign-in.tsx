@@ -196,6 +196,7 @@ export default function SignInScreen() {
                   <View style={styles.nameRow}>
                     <Field
                       label="First name"
+                      testID="first-name-input"
                       value={firstName}
                       onChangeText={setFirstName}
                       autoComplete="given-name"
@@ -204,6 +205,7 @@ export default function SignInScreen() {
                     />
                     <Field
                       label="Last name"
+                      testID="last-name-input"
                       value={lastName}
                       onChangeText={setLastName}
                       autoComplete="family-name"
@@ -214,6 +216,7 @@ export default function SignInScreen() {
                 ) : null}
                 <Field
                   label="Email"
+                  testID="email-input"
                   value={email}
                   onChangeText={setEmail}
                   autoCapitalize="none"
@@ -225,6 +228,7 @@ export default function SignInScreen() {
                 />
                 <Field
                   label="Password"
+                  testID="password-input"
                   value={password}
                   onChangeText={setPassword}
                   secureTextEntry
@@ -252,6 +256,7 @@ export default function SignInScreen() {
                 <AppText variant="heading">Add your phone number</AppText>
                 <Field
                   label="Phone number"
+                  testID="phone-input"
                   value={phone}
                   onChangeText={setPhone}
                   keyboardType="phone-pad"
@@ -270,6 +275,7 @@ export default function SignInScreen() {
                 <AppText variant="body">Enter the 6-digit code we sent to {codeDestination}.</AppText>
                 <Field
                   label="Code"
+                  testID="code-input"
                   value={code}
                   onChangeText={(text) => setCode(text.replace(/\D/g, '').slice(0, 6))}
                   keyboardType="number-pad"
