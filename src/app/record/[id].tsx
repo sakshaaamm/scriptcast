@@ -104,8 +104,9 @@ export default function RecordScreen() {
         </View>
       ) : null}
 
-      <VoicePicker selected={selected} onSelect={select} clones={clones} preview={preview} />
+      {/* Above the list, where it's visible without scrolling */}
       {preview.error ? <Notice tone="error" message={preview.error} /> : null}
+      <VoicePicker selected={selected} onSelect={select} clones={clones} preview={preview} />
 
       <View style={styles.section}>
         <AppText variant="label">Speed</AppText>

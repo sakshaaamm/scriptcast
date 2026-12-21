@@ -3,8 +3,17 @@
 import { useSignIn, useSignUp } from '@clerk/expo';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type TextInputInstance,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText, Button, Field, Notice, Segmented } from '@/components/ui';
@@ -33,6 +42,8 @@ export default function SignInScreen() {
   const [info, setInfo] = useState<string | null>(null);
 
   const emailAddress = email.trim();
+  // The keyboard's Next key on the email field moves on to the password
+  const passwordRef = useRef<TextInputInstance>(null);
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -122,9 +133,10 @@ export default function SignInScreen() {
       showCodeStep('signUpPhone');
     });
 
-  const verifyCode = () =>
+  // Takes the code as an argument: typing the sixth digit verifies before `code` state updates
+  const verifyCode = (entered = code) =>
     run(async () => {
-      const value = code.trim();
+      const value = entered.trim();
       if (value.length < 6) throw new Error('Enter the 6-digit code.');
 
       if (codeFor === 'signUpEmail') {
@@ -225,8 +237,12 @@ export default function SignInScreen() {
                   keyboardType="email-address"
                   textContentType="emailAddress"
                   placeholder="you@example.com"
+                  returnKeyType="next"
+                  submitBehavior="submit"
+                  onSubmitEditing={() => passwordRef.current?.focus()}
                 />
                 <Field
+                  ref={passwordRef}
                   label="Password"
                   testID="password-input"
                   value={password}
@@ -277,16 +293,21 @@ export default function SignInScreen() {
                   label="Code"
                   testID="code-input"
                   value={code}
-                  onChangeText={(text) => setCode(text.replace(/\D/g, '').slice(0, 6))}
+                  onChangeText={(text) => {
+                    // Phone number pads have no return key, so a full code submits itself
+                    const digits = text.replace(/\D/g, '').slice(0, 6);
+                    setCode(digits);
+                    if (digits.length === 6 && !busy) void verifyCode(digits);
+                  }}
                   keyboardType="number-pad"
                   autoComplete="one-time-code"
                   textContentType="oneTimeCode"
                   maxLength={6}
                   inputStyle={styles.codeInput}
-                  onSubmitEditing={verifyCode}
+                  onSubmitEditing={() => void verifyCode()}
                   autoFocus
                 />
-                <Button title="Verify" onPress={verifyCode} loading={busy} size="lg" />
+                <Button title="Verify" onPress={() => void verifyCode()} loading={busy} size="lg" />
                 <View style={styles.codeLinks}>
                   <Pressable accessibilityRole="button" onPress={resendCode} disabled={busy} style={styles.linkButton}>
                     <Text style={styles.link}>Send a new code</Text>

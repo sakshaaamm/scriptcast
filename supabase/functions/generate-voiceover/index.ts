@@ -141,6 +141,7 @@ serve(async (request) => {
         voice: library ? voiceId : undefined,
         reference: library ? undefined : await referenceFor(voiceId),
         speed,
+        onRetry: () => reserveRequests(userId, "SPEECH"),
       });
     };
 
@@ -153,6 +154,7 @@ serve(async (request) => {
       ({ audio, model } = await createSpeech({
         input: turns!.map((turn) => ({ text: turn.text, voice: turn.speaker === "Guest" ? guestVoice : voice })),
         speed,
+        onRetry: () => reserveRequests(userId, "SPEECH"),
       }));
     } else {
       const results = await mapLimited(turns!, 3, (turn) =>

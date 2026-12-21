@@ -29,6 +29,10 @@ export default function VoicesScreen() {
 
   return (
     <Screen refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />}>
+      {error ? <Notice tone="error" message={messageFor(error)} /> : null}
+      {preview.error ? <Notice tone="error" message={preview.error} /> : null}
+      {deleteClone.error ? <Notice tone="error" message={messageFor(deleteClone.error)} /> : null}
+
       <View style={styles.section}>
         <AppText variant="label">Your voices</AppText>
         {clones
@@ -59,10 +63,6 @@ export default function VoicesScreen() {
           </View>
         </Card>
       </View>
-
-      {error ? <Notice tone="error" message={messageFor(error)} /> : null}
-      {preview.error ? <Notice tone="error" message={preview.error} /> : null}
-      {deleteClone.error ? <Notice tone="error" message={messageFor(deleteClone.error)} /> : null}
 
       <View style={styles.section}>
         <AppText variant="label">Voice library</AppText>

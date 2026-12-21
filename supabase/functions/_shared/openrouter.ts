@@ -51,14 +51,18 @@ async function errorFrom(response: Response) {
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// OpenRouter counts every attempt against the free daily limit, so each retry reserves one
+// more request through onRetry (the caller reserves the first).
 export async function createChatCompletion({
   messages,
   tools,
   timeoutMs,
+  onRetry,
 }: {
   messages: ChatMessage[];
   tools: object[];
   timeoutMs: number;
+  onRetry: () => Promise<void>;
 }) {
   let lastError: unknown = new HttpError(503, "The free AI models are busy right now.");
   const deadline = Date.now() + timeoutMs;
@@ -67,6 +71,7 @@ export async function createChatCompletion({
   for (let attempt = 0; attempt < 3; attempt++) {
     const remaining = deadline - Date.now();
     if (remaining < 3000) break;
+    if (attempt > 0) await onRetry();
 
     let response: Response;
     try {
@@ -119,15 +124,19 @@ export async function createSpeech({
   voice,
   reference,
   speed = 1,
+  onRetry,
 }: {
   input: string | SpeechTurn[];
   voice?: string;
   reference?: VoiceReference;
   speed?: number;
+  // Reserves one more request before trying the second free route
+  onRetry: () => Promise<void>;
 }) {
   let lastError: unknown = new HttpError(503, "The free voice models are busy right now.");
 
-  for (const model of SPEECH_MODELS) {
+  for (const [index, model] of SPEECH_MODELS.entries()) {
+    if (index > 0) await onRetry();
     let response: Response;
     try {
       response = await fetch(`${BASE_URL}/audio/speech`, {

@@ -1,8 +1,9 @@
 // Small design system: text, buttons, cards, chips, inputs and notices
 import Ionicons from '@expo/vector-icons/Ionicons';
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactElement, ReactNode, Ref } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,6 +12,7 @@ import {
   View,
   type RefreshControlProps,
   type StyleProp,
+  type TextInputInstance,
   type TextInputProps,
   type TextProps,
   type TextStyle,
@@ -56,6 +58,8 @@ export function Screen({
       style={layout.screen}
       contentContainerStyle={layout.scroll}
       keyboardShouldPersistTaps="handled"
+      // Scrolling puts the keyboard away, as people expect on a phone
+      keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
       refreshControl={refreshControl}>
       {content}
     </ScrollView>
@@ -322,17 +326,20 @@ export function Field({
   hint,
   style,
   inputStyle,
+  ref,
   ...input
 }: Omit<TextInputProps, 'style'> & {
   label?: string;
   hint?: string;
   style?: StyleProp<ViewStyle>;
   inputStyle?: StyleProp<TextStyle>;
+  ref?: Ref<TextInputInstance>;
 }) {
   return (
     <View style={[fields.wrap, style]}>
       {label ? <Text style={fields.label}>{label}</Text> : null}
       <TextInput
+        ref={ref}
         placeholderTextColor={colors.muted}
         {...input}
         style={[fields.input, input.multiline && fields.multiline, inputStyle]}

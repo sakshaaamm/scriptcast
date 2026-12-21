@@ -58,7 +58,7 @@ export function VoiceRow({
   const key = 'voice' in previewTarget ? previewTarget.voice : previewTarget.cloneId;
   const playing = preview.playingKey === key;
 
-  const body = (
+  const identity = (
     <>
       <VoiceAvatar name={name} color={color} cloned={cloned} />
       <View style={styles.text}>
@@ -69,6 +69,30 @@ export function VoiceRow({
           {description}
         </AppText>
       </View>
+    </>
+  );
+
+  // The play and delete buttons sit beside the selectable area, not inside it, so screen
+  // readers (which merge nested controls on iOS) can reach each one.
+  return (
+    <View style={[styles.row, selected && styles.selected]}>
+      {onSelect ? (
+        <Pressable
+          accessibilityRole="radio"
+          accessibilityState={{ checked: !!selected }}
+          accessibilityLabel={`${name}, ${description}`}
+          onPress={onSelect}
+          style={({ pressed }) => [styles.selectArea, pressed && !selected && styles.pressed]}>
+          {identity}
+          <Ionicons
+            name={selected ? 'checkmark-circle' : 'ellipse-outline'}
+            size={24}
+            color={selected ? colors.primary : colors.line}
+          />
+        </Pressable>
+      ) : (
+        <View style={styles.selectArea}>{identity}</View>
+      )}
       <IconButton
         icon={playing ? 'pause' : 'play'}
         label={playing ? `Pause ${name}` : `Play a sample of ${name}`}
@@ -81,26 +105,7 @@ export function VoiceRow({
       {onDelete ? (
         <IconButton icon="trash-outline" label={`Delete ${name}`} onPress={onDelete} loading={deleting} color={colors.danger} />
       ) : null}
-      {onSelect ? (
-        <Ionicons
-          name={selected ? 'checkmark-circle' : 'ellipse-outline'}
-          size={24}
-          color={selected ? colors.primary : colors.line}
-        />
-      ) : null}
-    </>
-  );
-
-  if (!onSelect) return <View style={styles.row}>{body}</View>;
-  return (
-    <Pressable
-      accessibilityRole="radio"
-      accessibilityState={{ checked: !!selected }}
-      accessibilityLabel={`${name}, ${description}`}
-      onPress={onSelect}
-      style={({ pressed }) => [styles.row, selected && styles.selected, pressed && !selected && styles.pressed]}>
-      {body}
-    </Pressable>
+    </View>
   );
 }
 
@@ -168,8 +173,9 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    padding: 12,
+    gap: 8,
+    padding: 8,
+    paddingRight: 12,
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.line,
@@ -177,6 +183,7 @@ const styles = StyleSheet.create({
   },
   selected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
   pressed: { backgroundColor: colors.surfaceMuted },
+  selectArea: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 4, borderRadius: radius.md },
   text: { flex: 1, gap: 1 },
   list: { gap: 8 },
   sectionGap: { marginTop: 8 },

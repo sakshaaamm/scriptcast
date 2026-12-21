@@ -100,6 +100,7 @@ serve(async (request) => {
         messages,
         tools: AGENT_TOOLS,
         timeoutMs: saved ? Math.min(20_000, remaining) : remaining,
+        onRetry: () => reserveRequests(userId, "CHAT"),
       });
     } catch (error) {
       failure = error;

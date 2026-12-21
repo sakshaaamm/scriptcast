@@ -5,7 +5,8 @@ import { adminDb } from "./auth.ts";
 import { HttpError } from "./http.ts";
 
 const limits = {
-  global: Number(Deno.env.get("DAILY_GLOBAL_REQUEST_LIMIT") ?? 45),
+  // Below the 50 a day OpenRouter allows, leaving room for anything else on the same account
+  global: Number(Deno.env.get("DAILY_GLOBAL_REQUEST_LIMIT") ?? 40),
   CHAT: Number(Deno.env.get("DAILY_USER_CHAT_LIMIT") ?? 30),
   SPEECH: Number(Deno.env.get("DAILY_USER_SPEECH_LIMIT") ?? 15),
 };

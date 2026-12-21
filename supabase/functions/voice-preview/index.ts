@@ -18,7 +18,11 @@ async function libraryPreview(userId: string, voiceId: string) {
   if (cached?.some((file) => file.name === `${voiceId}.mp3`)) return url;
 
   await reserveRequests(userId, "SPEECH");
-  const { audio } = await createSpeech({ input: LIBRARY_PREVIEW_LINE, voice: voiceId });
+  const { audio } = await createSpeech({
+    input: LIBRARY_PREVIEW_LINE,
+    voice: voiceId,
+    onRetry: () => reserveRequests(userId, "SPEECH"),
+  });
   const { error } = await bucket.upload(path, audio, { contentType: "audio/mpeg", upsert: true });
   if (error) throw new Error(`Couldn't cache the preview: ${error.message}`);
   return url;
@@ -49,6 +53,7 @@ async function clonePreview(userId: string, cloneId: string) {
         data: Buffer.from(await sample.arrayBuffer()).toString("base64"),
         format: samplePath.split(".").pop()!.toLowerCase(),
       },
+      onRetry: () => reserveRequests(userId, "SPEECH"),
     });
 
     previewPath = `${userId}/voices/${cloneId}/preview.mp3`;
