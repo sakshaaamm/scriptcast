@@ -4,13 +4,9 @@ import { HttpError } from "./http.ts";
 
 const BASE_URL = "https://openrouter.ai/api/v1";
 
-// OpenRouter tries these in order when one is busy. All are free and support tool calling.
-const CHAT_MODELS = [
-  "nvidia/nemotron-3-ultra-550b-a55b:free",
-  "nvidia/nemotron-3.5-lightning:free",
-  "z-ai/glm-5.3:free",
-  "openrouter/free",
-];
+// OpenRouter tries these in order when one is busy (it accepts at most three). All are free and
+// support tool calling; openrouter/free picks any free model that's available.
+const CHAT_MODELS = ["nvidia/nemotron-3-ultra-550b-a55b:free", "nvidia/nemotron-3.5-lightning:free", "openrouter/free"];
 
 // Free Fish Audio routes. Both take Fish library voice ids, a reference clip for cloning,
 // and a list of turns for two speakers.
