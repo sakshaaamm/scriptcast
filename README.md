@@ -2,7 +2,7 @@
 
 Describe an idea, shape the script with an AI writing agent, and get back a finished voice-over in a library voice or your own cloned voice.
 
-**Live web app:** [scriptcast.expo.app](https://scriptcast.expo.app) · **Android:** APK from [EAS Build](https://expo.dev/accounts/sakshamnarotra/projects/scriptcast/builds) · **iOS:** run locally (see below)
+**Live web app:** [scriptcast.expo.app](https://scriptcast.expo.app) · **Android:** APK from [EAS Build](https://expo.dev/accounts/sakshamnarotra/projects/scriptcast/builds) · **iPhone:** build and install with Xcode ([steps](#run-on-an-iphone-with-xcode))
 
 ## Features
 
@@ -148,7 +148,7 @@ You need Node.js, a [Clerk](https://dashboard.clerk.com) application, a [Supabas
    npx supabase secrets set --env-file supabase/functions/.env --remote
    ```
 
-   Optional daily limits, shown with their defaults: `DAILY_GLOBAL_REQUEST_LIMIT=45` for the whole app, `DAILY_USER_CHAT_LIMIT=30` and `DAILY_USER_SPEECH_LIMIT=15` per user.
+   Optional daily limits, shown with their defaults: `DAILY_GLOBAL_REQUEST_LIMIT=40` for the whole app (OpenRouter's free tier allows 50 a day, and every retry counts), `DAILY_USER_CHAT_LIMIT=30` and `DAILY_USER_SPEECH_LIMIT=15` per user.
 
 7. **Deploy the functions.** They verify Clerk tokens themselves, so Supabase's built-in JWT check is off.
 
@@ -163,6 +163,24 @@ You need Node.js, a [Clerk](https://dashboard.clerk.com) application, a [Supabas
    npx expo run:ios        # a local iOS build with Xcode
    ```
 
+## Run on an iPhone with Xcode
+
+You need a Mac with Xcode, an iPhone and a free Apple ID. The `ios/` folder is generated from `app.json` (Expo's Continuous Native Generation), so it isn't committed.
+
+1. **Generate the iOS project** (needs CocoaPods: `brew install cocoapods`):
+
+   ```bash
+   npx expo prebuild --platform ios
+   ```
+
+2. **Open `ios/ScriptCast.xcworkspace`** in Xcode (the workspace, not the `.xcodeproj`).
+3. **Sign the app.** Select the **ScriptCast** target, open **Signing & Capabilities**, tick **Automatically manage signing** and pick your Apple ID under **Team** (add it in **Xcode → Settings → Accounts** first). If Xcode says the bundle identifier is taken, change it to something unique, like `com.yourname.scriptcast`.
+4. **Build in Release** so the app runs without your Mac: **Product → Scheme → Edit Scheme… → Run → Build Configuration: Release**.
+5. **Prepare the iPhone.** Connect it with a cable, tap **Trust**, then turn on **Settings → Privacy & Security → Developer Mode** and restart when asked.
+6. **Run.** Pick your iPhone as the run destination and press **⌘R**. The first time, open **Settings → General → VPN & Device Management** on the phone and trust your developer certificate.
+
+With a free Apple ID the app works for 7 days; run it from Xcode again to renew. The Apple Developer Program ($99 a year) removes that limit and allows TestFlight and the App Store. To use the iOS Simulator instead, add an iOS runtime in **Xcode → Settings → Components** and run `npx expo run:ios`.
+
 ## Deploying
 
 - **Web:** `npm run deploy:web` exports the site and deploys it to EAS Hosting.
@@ -175,6 +193,8 @@ npm run lint             # ESLint with the Expo config
 npm run typecheck        # TypeScript
 npm run check:functions  # Deno type-check of the Edge Functions
 ```
+
+The app has been tested end to end on the live web app in Chrome, a Release build on the iOS 27 Simulator and the Android APK on an Android 15 emulator: sign-up and sign-in (with Clerk's email and phone codes and new-device checks), writing and revising with the agent, one- and two-voice recordings, playback, share and download, cloning from the microphone and from a file, the library, deletes and sign-out. A second test account confirmed that one user can't read, change, record with or link to another user's data.
 
 ## Credits
 
