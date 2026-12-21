@@ -41,3 +41,8 @@ example
 # generated native folders
 /ios
 /android
+
+# local environment variables (never commit keys)
+.env
+supabase/.env
+supabase/functions/.env
