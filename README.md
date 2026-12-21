@@ -15,7 +15,7 @@
 <p align="center">
   <a href="https://scriptcast.expo.app"><b>Try the live app</b></a>
   &nbsp;·&nbsp;
-  <a href="https://expo.dev/artifacts/eas/5BLDOz81WwXca-wYmj8CoyOUCvP2FTHr6JqsWM4GMcU.apk"><b>Download for Android</b></a>
+  <a href="https://github.com/sakshaaamm/scriptcast/releases/latest/download/ScriptCast.apk"><b>Download for Android</b></a>
   &nbsp;·&nbsp;
   <a href="#run-on-an-iphone-with-xcode"><b>Run on iPhone</b></a>
 </p>
